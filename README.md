@@ -128,7 +128,7 @@ L3/R3 send stick-click button presses. Keep the app foreground while playing.
 
 ## Driving Cockpit
 
-Open the mode menu in the toolbar and choose **Driving Cockpit**. Steering is
+Tap **Cockpit** in the toolbar's mode switch (tap **Gamepad** to go back). Steering is
 sent on the left stick, the accelerator on the right trigger, and the brake on
 the left trigger, through the same Xbox-compatible controller. It is not a
 racing wheel and has no force feedback or game telemetry.

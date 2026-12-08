@@ -35,6 +35,13 @@ enum ControllerMode: String, CaseIterable {
         }
     }
 
+    var symbol: String {
+        switch self {
+        case .standard: "gamecontroller.fill"
+        case .cockpit: "steeringwheel"
+        }
+    }
+
     var shortLabel: String {
         switch self {
         case .standard: "Gamepad"

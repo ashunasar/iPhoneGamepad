@@ -5,7 +5,8 @@ keeps the existing Bluetooth transport and Xbox-compatible report: the cockpit
 looks like a wheel and pedals, but the host still sees the same gamepad. It does
 not claim racing-wheel identity, force feedback, or game telemetry.
 
-Select it with the mode menu in the toolbar (**Gamepad ▾ → Driving Cockpit**).
+Switch with one tap on the toolbar's mode switch (**Gamepad | Cockpit**). Switching
+releases all input.
 The Standard Controller, its Forgiving setting, and its saved layout are
 unchanged and independent.
 

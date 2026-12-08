@@ -72,22 +72,7 @@ struct GamepadView: View {
                         .frame(width: 40, height: 40)
                 }
                 .accessibilityLabel("Release all controls")
-                Menu {
-                    Picker("Controller mode", selection: $mode) {
-                        ForEach(ControllerMode.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: mode == .cockpit ? "steeringwheel" : "gamecontroller")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(mode.shortLabel).font(.system(size: 12, weight: .semibold))
-                    }
-                    .padding(.horizontal, 12).frame(height: 36)
-                    .background(Capsule().fill(.white.opacity(0.06)))
-                }
-                .accessibilityLabel("Controller mode")
-                .accessibilityValue(mode.label)
-                .accessibilityIdentifier("gamepad.mode")
+                ControllerModeSwitch(mode: $mode, haptics: haptics)
                 if mode == .standard {
                     Button {
                         releaseAll()

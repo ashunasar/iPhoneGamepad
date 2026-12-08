@@ -16,6 +16,22 @@ gamepad_sources=(
 )
 swiftc "${gamepad_sources[@]}" -o .build/validation/GamepadCoreTests
 .build/validation/GamepadCoreTests
+driving_sources=(
+  iPhoneGamepad/Bluetooth/GamepadReport.swift
+  iPhoneGamepad/Bluetooth/GamepadReportBuffer.swift
+  iPhoneGamepad/Controls/GamepadControl.swift
+  iPhoneGamepad/Controls/GamepadLayoutConfiguration.swift
+  iPhoneGamepad/Driving/DrivingSteering.swift
+  iPhoneGamepad/Driving/DrivingPedals.swift
+  iPhoneGamepad/Driving/MotionSteering.swift
+  iPhoneGamepad/Driving/DrivingActions.swift
+  iPhoneGamepad/Driving/DrivingLayout.swift
+  iPhoneGamepad/Driving/DrivingProfile.swift
+  iPhoneGamepad/Driving/DrivingCockpitState.swift
+  Tests/DrivingCoreTests.swift
+)
+swiftc "${driving_sources[@]}" -o .build/validation/DrivingCoreTests
+.build/validation/DrivingCoreTests
 swiftc Tools/GamepadMonitor.swift -o .build/validation/GamepadMonitor
 mkdir -p .build/validation/GameControllerProbe.app/Contents/MacOS
 swiftc Tools/GameControllerProbe.swift -o .build/validation/GameControllerProbe.app/Contents/MacOS/GameControllerProbe

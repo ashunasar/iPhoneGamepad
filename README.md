@@ -20,6 +20,8 @@ or virtual controller driver is needed.**
 - Optional **Forgiving** input: full-screen nearest-target snapping, floating stick centers,
   and reduced jitter when sliding between face buttons.
 - Optional touch feedback, landscape safe-area layout, and automatic screen-sleep prevention.
+- Experimental **Driving Cockpit** mode: wheel, motion, or stick steering, analog
+  accelerator and brake pedals, configurable action buttons, and game profiles.
 - Direct Bluetooth LE communication with the host.
 
 ## Compatibility and project status
@@ -35,6 +37,7 @@ Xcode. There is no packaged app release yet.
 | Windows host | Not tested. Windows Bluetooth LE HID support alone does not establish compatibility with this implementation. |
 | Linux, Android, and other hosts | Not tested. |
 | Layout editor / Forgiving mode | Builds and core logic tests pass; touch accuracy and comfort need broader hands-on testing. |
+| Driving Cockpit | Experimental and not yet tested on a device or with games. See [Driving Cockpit](docs/DRIVING-COCKPIT.md). |
 
 The app relies on **undocumented iOS HID service-publication behavior** and an
 Xbox-compatible descriptor and device identity. The tested hardware/OS pair
@@ -121,6 +124,21 @@ while playing. USB is used for development installation, not controller input.
 
 L2/R2 press fully at touch-down; drag down to reduce their analog value.
 L3/R3 send stick-click button presses. Keep the app foreground while playing.
+
+## Driving Cockpit
+
+Open the mode menu in the toolbar and choose **Driving Cockpit**. Steering is
+sent on the left stick, the accelerator on the right trigger, and the brake on
+the left trigger, through the same Xbox-compatible controller. It is not a
+racing wheel and has no force feedback or game telemetry.
+
+The sliders icon opens driving settings: steering source (on-screen wheel,
+motion, or stick) and tuning, pedal curves, action-button bindings with conflict
+checks, layout editing, profiles, and an optional input monitor. With motion
+steering, tap the center button while holding the phone comfortably. Starter
+profiles for GTA V, Euro Truck Simulator 2, American Truck Simulator,
+BeamNG.drive, and generic racing are suggestions, not verified compatibility.
+Details and the validation checklist are in [Driving Cockpit](docs/DRIVING-COCKPIT.md).
 
 ## Customize the controls
 

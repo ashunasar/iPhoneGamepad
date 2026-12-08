@@ -35,6 +35,11 @@ final class GamepadPeripheral: NSObject, ObservableObject {
     private var latestInput = GamepadReport.zero.data
     private var isReadyToSendNotification = true
     private var pendingReports = GamepadReportBuffer<ObjectIdentifier, (Data, CBMutableCharacteristic)>()
+    /// Diagnostics for the input monitor. Deliberately not @Published so reports do not re-render views.
+    /// Changed input states handed to `sendGamepad`.
+    private(set) var inputStatesSubmitted = 0
+    /// Input-report notifications CoreBluetooth accepted for sending. Not proof of host delivery.
+    private(set) var inputNotificationsAccepted = 0
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -165,7 +170,12 @@ final class GamepadPeripheral: NSObject, ObservableObject {
 
     func sendGamepad(_ report: GamepadReport) {
         guard isRunning else { return }
-        latestInput = report.data
+        let data = report.data
+        // An identical absolute state carries no new information. Any change, including a
+        // release, is sent immediately.
+        guard data != latestInput else { return }
+        latestInput = data
+        inputStatesSubmitted += 1
         for session in hostServices.values where session.isPublished && requestedHosts.contains(session.hostID) {
             _ = updateValue(latestInput, for: session.input, owner: session.hostID)
         }
@@ -316,34 +326,58 @@ final class GamepadPeripheral: NSObject, ObservableObject {
         let targets = recipients(for: characteristic, owner: owner)
         guard !targets.isEmpty else { return false }
         let key = ObjectIdentifier(characteristic)
-        guard isReadyToSendNotification else {
-            pendingReports.enqueue((data, characteristic), for: key)
+        // Never overtake states already waiting for this characteristic.
+        guard isReadyToSendNotification, !pendingReports.contains(key) else {
+            enqueue(data, for: characteristic)
             return false
         }
-        let accepted = peripheralManager.updateValue(data, for: characteristic, onSubscribedCentrals: targets)
-        if !accepted {
+        guard peripheralManager.updateValue(data, for: characteristic, onSubscribedCentrals: targets) else {
             isReadyToSendNotification = false
-            pendingReports.enqueue((data, characteristic), for: key)
+            enqueue(data, for: characteristic)
+            return false
         }
-        return accepted
+        countAccepted(characteristic)
+        return true
     }
 
+    /// Keeps a short press and its release as separate states while backpressured (bounded).
+    private func enqueue(_ data: Data, for characteristic: CBMutableCharacteristic) {
+        pendingReports.enqueue((data, characteristic), for: ObjectIdentifier(characteristic)) { waiting, next in
+            GamepadReport.releasesPress(from: waiting.0, to: next.0)
+        }
+    }
+
+    private func countAccepted(_ characteristic: CBMutableCharacteristic) {
+        if characteristic !== batteryCharacteristic { inputNotificationsAccepted += 1 }
+    }
+
+    /// Sends waiting states in order. A state is removed only after CoreBluetooth accepts it, so a
+    /// full queue can never reorder or drop the press/release sequence being drained.
     private func drainPendingReports() {
-        while let (_, (data, characteristic)) = pendingReports.popFirst() {
+        while let (key, (data, characteristic)) = pendingReports.first {
             let owner: UUID?
             if characteristic === batteryCharacteristic {
                 owner = nil
             } else {
                 guard let session = session(for: characteristic), session.isPublished,
                     requestedHosts.contains(session.hostID)
-                else { continue }
+                else {
+                    pendingReports.removeValue(for: key)
+                    continue
+                }
                 owner = session.hostID
             }
-            guard !recipients(for: characteristic, owner: owner).isEmpty else { continue }
-            if !updateValue(data, for: characteristic, owner: owner) {
-                // updateValue keeps this characteristic's latest absolute state queued.
+            let targets = recipients(for: characteristic, owner: owner)
+            guard isRunning, let peripheralManager, !targets.isEmpty else {
+                pendingReports.removeValue(for: key)
+                continue
+            }
+            guard peripheralManager.updateValue(data, for: characteristic, onSubscribedCentrals: targets) else {
+                isReadyToSendNotification = false
                 return
             }
+            countAccepted(characteristic)
+            pendingReports.removeFirst()
         }
     }
 

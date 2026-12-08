@@ -7,6 +7,7 @@ enum GamepadSettings {
     static let connectedHostsKey = "Gamepad.connectedHosts"
     static let forgivingKey = "Gamepad.forgiving"
     static let hapticsKey = "Gamepad.haptics"
+    static let controllerModeKey = "Gamepad.controllerMode"
 
     static func registerDefaults() {
         let defaults = UserDefaults.standard
@@ -14,5 +15,24 @@ enum GamepadSettings {
             advertisedNameKey: "iPhone Gamepad",
             hapticsKey: true,
         ])
+    }
+}
+
+/// Which surface is active. Independent of the Standard/Forgiving touch setting.
+enum ControllerMode: String, CaseIterable {
+    case standard, cockpit
+
+    var label: String {
+        switch self {
+        case .standard: "Standard Controller"
+        case .cockpit: "Driving Cockpit"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .standard: "Gamepad"
+        case .cockpit: "Cockpit"
+        }
     }
 }

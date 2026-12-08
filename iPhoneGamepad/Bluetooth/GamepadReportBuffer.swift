@@ -1,32 +1,39 @@
 /// Holds reports per characteristic while BLE is backpressured.
 ///
-/// By default the newest absolute state replaces the waiting one. A `preserving` rule can keep
-/// edges that would otherwise vanish: when the newest state releases a press that the waiting state
-/// still holds, both wait, so a short tap reaches the host as a press followed by a release. A
-/// waiting release edge is likewise not overwritten by a following press. At most `capacity`
-/// states wait per key, so the queue is bounded; under sustained congestion intermediate taps can
-/// still be dropped, but the final state is always the newest one.
+/// By default the newest absolute state replaces the waiting one. A `preserving` rule can keep a
+/// waiting state that replacing would erase, given the state before it (the previous waiting state,
+/// or the last one accepted for sending) and the newer state. The gamepad uses this to keep button
+/// edges and analog turning points, so a short tap or the peak of a quick flick still reaches the
+/// host. At most `capacity` states wait per key, so the queue is bounded; under sustained
+/// congestion intermediate states can still be dropped, but the final state is always the newest.
 struct GamepadReportBuffer<Key: Hashable, Value> {
     static var capacity: Int { 4 }
 
     private var order: [Key] = []
     private var values: [Key: [Value]] = [:]
+    private var delivered: [Key: Value] = [:]
 
     mutating func enqueue(
-        _ value: Value, for key: Key, preserving keep: (Value, Value) -> Bool = { _, _ in false }
+        _ value: Value, for key: Key,
+        preserving keep: (_ previous: Value?, _ waiting: Value, _ next: Value) -> Bool = { _, _, _ in false }
     ) {
         guard var pending = values[key], let last = pending.last else {
             order.append(key)
             values[key] = [value]
             return
         }
-        let lastIsEdge = pending.count >= 2 && keep(pending[pending.count - 2], last)
-        if (keep(last, value) || lastIsEdge) && pending.count < Self.capacity {
+        let previous = pending.count >= 2 ? pending[pending.count - 2] : delivered[key]
+        if keep(previous, last, value) && pending.count < Self.capacity {
             pending.append(value)
         } else {
             pending[pending.count - 1] = value
         }
         values[key] = pending
+    }
+
+    /// Records the state most recently accepted for sending, as the reference for the next decision.
+    mutating func markDelivered(_ value: Value, for key: Key) {
+        delivered[key] = value
     }
 
     /// The next state to send, without removing it.
@@ -62,11 +69,13 @@ struct GamepadReportBuffer<Key: Hashable, Value> {
 
     mutating func removeValue(for key: Key) {
         values.removeValue(forKey: key)
+        delivered.removeValue(forKey: key)
         order.removeAll { $0 == key }
     }
 
     mutating func removeAll() {
         order.removeAll()
         values.removeAll()
+        delivered.removeAll()
     }
 }

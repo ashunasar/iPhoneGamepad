@@ -15,7 +15,7 @@ enum DrivingCoreTests {
         profilePersistence()
         reportBuffering()
         print(
-            "PASS: full-resolution report encoding, independent triggers, steering shaping, wheel wrapping/multi-turn/return, pedal curves, motion transforms/calibration/re-arm, action aggregation and taps, multi-touch ownership, cockpit layouts, profile persistence/migration, and edge-preserving buffering"
+            "PASS: full-resolution report encoding, independent triggers, steering shaping, wheel wrapping/multi-turn/return, pedal curves, motion transforms/calibration/re-arm, action aggregation and taps, multi-touch ownership, cockpit layouts, profile persistence/migration, and edge- and peak-preserving buffering"
         )
     }
 
@@ -651,29 +651,72 @@ enum DrivingCoreTests {
         precondition(!GamepadReport.releasesPress(from: pressed, to: GamepadReport(buttons: 1, leftX: 40).data))
         precondition(!GamepadReport.releasesPress(from: Data([1]), to: Data([0])), "Battery data never matches")
 
+        let keep: (Data?, Data, Data) -> Bool = { GamepadReport.mustDeliver($1, before: $2, after: $0) }
+
         // A tap that happens entirely while backpressured still reaches the host as press then release.
         var buffer = GamepadReportBuffer<Int, Data>()
-        buffer.enqueue(pressed, for: 1, preserving: GamepadReport.releasesPress)
-        buffer.enqueue(released, for: 1, preserving: GamepadReport.releasesPress)
+        buffer.enqueue(pressed, for: 1, preserving: keep)
+        buffer.enqueue(released, for: 1, preserving: keep)
         precondition(buffer.popFirst()?.1 == pressed && buffer.popFirst()?.1 == released && buffer.popFirst() == nil)
 
         // Continuous axis changes keep only the newest state.
-        buffer.enqueue(GamepadReport(leftX: 10).data, for: 1, preserving: GamepadReport.releasesPress)
-        buffer.enqueue(GamepadReport(leftX: 20).data, for: 1, preserving: GamepadReport.releasesPress)
+        buffer.enqueue(GamepadReport(leftX: 10).data, for: 1, preserving: keep)
+        buffer.enqueue(GamepadReport(leftX: 20).data, for: 1, preserving: keep)
         precondition(buffer.popFirst()?.1 == GamepadReport(leftX: 20).data && buffer.popFirst() == nil)
 
         // Rapid taps are bounded and always end at the newest state.
         for index in 0..<20 {
-            buffer.enqueue(index.isMultiple(of: 2) ? pressed : released, for: 1, preserving: GamepadReport.releasesPress)
+            buffer.enqueue(index.isMultiple(of: 2) ? pressed : released, for: 1, preserving: keep)
         }
         var drained: [Data] = []
         while let (_, value) = buffer.popFirst() { drained.append(value) }
         precondition(drained == [pressed, released, pressed, released], "Bounded, ordered edges: \(drained.count)")
 
+        // A release between two presses of the same button is kept.
+        precondition(GamepadReport.mustDeliver(released, before: pressed, after: pressed))
+        precondition(!GamepadReport.mustDeliver(pressed, before: pressed, after: released))
+
+        // A quick steering flick that happens entirely while backpressured still reaches its peak:
+        // the host gets full right, then center (previously only center arrived).
+        let center = GamepadReport.zero.data
+        let fullRight = GamepadReport(leftX: 127).data
+        let fullLeft = GamepadReport(leftX: -127).data
+        buffer.markDelivered(center, for: 1)
+        buffer.enqueue(GamepadReport(leftX: 60).data, for: 1, preserving: keep)
+        buffer.enqueue(fullRight, for: 1, preserving: keep)
+        buffer.enqueue(GamepadReport(leftX: 30).data, for: 1, preserving: keep)
+        buffer.enqueue(center, for: 1, preserving: keep)
+        drained = []
+        while let (_, value) = buffer.popFirst() { drained.append(value) }
+        precondition(drained == [fullRight, center], "Flick peak kept, approach coalesced: \(drained.count)")
+
+        // Right-to-left swerve keeps both extremes.
+        buffer.markDelivered(center, for: 1)
+        for value in [fullRight, fullLeft, center] { buffer.enqueue(value, for: 1, preserving: keep) }
+        drained = []
+        while let (_, value) = buffer.popFirst() { drained.append(value) }
+        precondition(drained == [fullRight, fullLeft, center], "Both swerve extremes kept")
+
+        // Peaks on triggers and the other axes count too; small jitter does not.
+        precondition(GamepadReport.mustDeliver(GamepadReport(rightTrigger: 255).data, before: center, after: center))
+        precondition(GamepadReport.mustDeliver(GamepadReport(rightY: -90).data, before: center, after: center))
+        precondition(!GamepadReport.mustDeliver(GamepadReport(leftX: 2).data, before: center, after: center))
+        precondition(!GamepadReport.mustDeliver(fullRight, before: center, after: nil), "No reference, no peak")
+        buffer.enqueue(GamepadReport(leftX: 2).data, for: 1, preserving: keep)
+        buffer.enqueue(center, for: 1, preserving: keep)
+        precondition(buffer.popFirst()?.1 == center && buffer.popFirst() == nil, "Jitter coalesces")
+
+        // Clearing a key forgets its delivered reference.
+        buffer.markDelivered(center, for: 1)
+        buffer.removeValue(for: 1)
+        buffer.enqueue(fullRight, for: 1, preserving: keep)
+        buffer.enqueue(center, for: 1, preserving: keep)
+        precondition(buffer.popFirst()?.1 == center && buffer.popFirst() == nil)
+
         // Peeking does not remove; a key with more states waits behind other keys.
-        buffer.enqueue(pressed, for: 1, preserving: GamepadReport.releasesPress)
+        buffer.enqueue(pressed, for: 1, preserving: keep)
         buffer.enqueue(Data([7]), for: 2)
-        buffer.enqueue(released, for: 1, preserving: GamepadReport.releasesPress)
+        buffer.enqueue(released, for: 1, preserving: keep)
         precondition(buffer.first?.0 == 1 && buffer.first?.1 == pressed && buffer.contains(1))
         buffer.removeFirst()
         precondition(buffer.first?.0 == 2)

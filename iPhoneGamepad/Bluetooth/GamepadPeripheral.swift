@@ -336,18 +336,21 @@ final class GamepadPeripheral: NSObject, ObservableObject {
             enqueue(data, for: characteristic)
             return false
         }
-        countAccepted(characteristic)
+        accepted(data, for: characteristic)
         return true
     }
 
-    /// Keeps a short press and its release as separate states while backpressured (bounded).
+    /// While backpressured, keeps states that replacing would erase (bounded): button edges, and
+    /// analog turning points such as the peak of a quick steering flick.
     private func enqueue(_ data: Data, for characteristic: CBMutableCharacteristic) {
-        pendingReports.enqueue((data, characteristic), for: ObjectIdentifier(characteristic)) { waiting, next in
-            GamepadReport.releasesPress(from: waiting.0, to: next.0)
+        pendingReports.enqueue((data, characteristic), for: ObjectIdentifier(characteristic)) {
+            previous, waiting, next in
+            GamepadReport.mustDeliver(waiting.0, before: next.0, after: previous?.0)
         }
     }
 
-    private func countAccepted(_ characteristic: CBMutableCharacteristic) {
+    private func accepted(_ data: Data, for characteristic: CBMutableCharacteristic) {
+        pendingReports.markDelivered((data, characteristic), for: ObjectIdentifier(characteristic))
         if characteristic !== batteryCharacteristic { inputNotificationsAccepted += 1 }
     }
 
@@ -376,7 +379,7 @@ final class GamepadPeripheral: NSObject, ObservableObject {
                 isReadyToSendNotification = false
                 return
             }
-            countAccepted(characteristic)
+            accepted(data, for: characteristic)
             pendingReports.removeFirst()
         }
     }
@@ -457,6 +460,9 @@ extension GamepadPeripheral: @preconcurrency CBPeripheralManagerDelegate {
         if let session = session(for: characteristic), characteristic === session.input {
             refreshSubscribers()
             if central.identifier == session.hostID {
+                // Ask for the shortest connection interval so input reaches the host sooner.
+                // Only a request: the host decides the actual interval.
+                peripheral.setDesiredConnectionLatency(.low, for: central)
                 _ = updateValue(GamepadReport.zero.data, for: session.input, owner: session.hostID)
                 trace("host subscribed to its gamepad: \(session.hostID)")
             }

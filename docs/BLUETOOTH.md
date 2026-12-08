@@ -94,9 +94,12 @@ Output report 3 accepts compatible rumble writes; force feedback is not rendered
 
 A newly subscribed host receives the cached input report. CoreBluetooth
 `updateValue` delivers subsequent notifications. If its queue is full,
-`GamepadReportBuffer` retains the latest pending state per characteristic and
-resumes when CoreBluetooth reports readiness. Very short press/release pairs
-can be coalesced under congestion; the implementation promises no latency bound.
+`GamepadReportBuffer` holds pending states per characteristic and resumes when
+CoreBluetooth reports readiness. The newest state replaces a waiting one unless
+replacing it would erase a button edge or an analog turning point (such as the
+peak of a quick stick flick); those are kept, up to 4 states per characteristic.
+Sustained congestion can still drop intermediate states; the implementation
+promises no latency bound.
 
 Each selected host gets a separate HID service instance. The dynamic Report Map
 read returns the Xbox descriptor to that service's owner and a vendor-defined

@@ -107,6 +107,38 @@ struct GamepadReport: Sendable, Equatable {
         return old[13] & ~new[13] != 0 || old[14] & ~new[14] != 0
     }
 
+    /// Smallest reversal that counts as a turning point: about 1.6% of an axis, 1.6% of a trigger.
+    static let axisTurnThreshold = 1024
+    static let triggerTurnThreshold = 16
+
+    /// True when `waiting` must reach the host even though a newer state `next` exists, because
+    /// replacing it would erase something the host never saw:
+    /// - a press (button or D-pad) that `next` releases,
+    /// - a release between two presses of the same button or D-pad direction, or
+    /// - an analog turning point: a stick axis or trigger that moved noticeably from `previous`
+    ///   and then reversed, such as the peak of a quick steering flick.
+    /// `previous` is the state before `waiting` (queued or last accepted for sending), if known.
+    static func mustDeliver(_ waiting: Data, before next: Data, after previous: Data?) -> Bool {
+        guard waiting.count >= 15, next.count >= 15 else { return false }
+        if releasesPress(from: waiting, to: next) { return true }
+        guard let previous, previous.count >= 15 else { return false }
+        let p = Array(previous)
+        let w = Array(waiting)
+        let n = Array(next)
+        if p[13] & n[13] & ~w[13] != 0 || p[14] & n[14] & ~w[14] != 0 { return true }
+        if p[12] != 0 && w[12] != p[12] && n[12] == p[12] { return true }
+        func field(_ bytes: [UInt8], _ index: Int) -> Int { Int(bytes[index]) | Int(bytes[index + 1]) << 8 }
+        for (offset, threshold) in [
+            (0, axisTurnThreshold), (2, axisTurnThreshold), (4, axisTurnThreshold), (6, axisTurnThreshold),
+            (8, triggerTurnThreshold), (10, triggerTurnThreshold),
+        ] {
+            let towardWaiting = field(w, offset) - field(p, offset)
+            let towardNext = field(n, offset) - field(w, offset)
+            if abs(towardWaiting) >= threshold && towardWaiting.signum() * towardNext.signum() < 0 { return true }
+        }
+        return false
+    }
+
     mutating func setButton(_ number: Int, pressed: Bool) {
         guard (1...16).contains(number) else { return }
         let mask = UInt16(1) << (number - 1)

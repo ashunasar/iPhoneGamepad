@@ -14,7 +14,8 @@ unchanged and independent.
 | Part | State |
 |---|---|
 | Wheel + pedals vertical slice | Built, core tests passed, unsigned device build passed (earlier revision). Not yet tested on a phone. |
-| Motion steering, actions, profiles, settings, monitor, layout editor, transmission changes | Implemented. **Not compiled, tested, or run** when written; run the checks below first. |
+| Motion steering, actions, profiles, settings, monitor, layout editor, transmission changes | Implemented; core tests and unsigned device build pass. Reported working on a phone with GTA V under Wine, except quick flicks. |
+| Quick-flick peak preservation, low-latency request | Implemented; core tests and unsigned device build pass. **Not yet verified on a phone.** |
 | Physical behavior and game compatibility | **Not verified.** See the checklist at the end. |
 
 ## Output mapping
@@ -141,6 +142,14 @@ Changes in `GamepadPeripheral` and `GamepadReportBuffer` (they apply to both mod
   release is not overwritten by the next press), up to 4 states per
   characteristic. Sustained congestion can still drop intermediate taps; the
   final state is always the newest.
+- **Analog peaks survive backpressure.** Previously only the newest stick or
+  trigger state was kept while the queue was full, so a quick flick from center
+  to full lock and back could reach the host as just "center". Now a turning
+  point (an axis that moved at least 1024 of 32767, or a trigger at least 16 of
+  1023, and then reversed) is kept as its own state, within the same 4-state
+  limit. Movement in one direction is still coalesced to its newest value.
+- **Low connection latency is requested** when the host subscribes to its input
+  report. The host decides the actual connection interval.
 - **No reordering.** Queued states are removed only after CoreBluetooth accepts
   them, and new states never overtake queued ones.
 - Motion updates at 60 Hz and touch events drive reports; CoreBluetooth
@@ -183,14 +192,16 @@ Record iPhone model, iOS version, host OS, and game or emulator for each result.
    sign in **both** landscape orientations; flipping orientation asks for a new center.
 6. Motion: open Control Center or switch apps mid-turn → neutral; on return,
    steering stays paused until the phone is near center.
-7. Rapid Gear +/− taps (5 per second) each register in the probe and in a game.
-8. Hold, Tap, and Latch behave as described; a shared output stays held until
+7. Quick full-lock flicks left and right (wheel, motion, and stick) reach full
+   lock in the probe, not just center.
+8. Rapid Gear +/− taps (5 per second) each register in the probe and in a game.
+9. Hold, Tap, and Latch behave as described; a shared output stays held until
    both buttons are released.
-9. Background/foreground and settings open/close leave nothing pressed.
-10. Disconnect and reconnect a host: no stuck input; motion re-arms; explicit
+10. Background/foreground and settings open/close leave nothing pressed.
+11. Disconnect and reconnect a host: no stuck input; motion re-arms; explicit
     disconnects are respected.
-11. Turn Bluetooth off on the phone mid-input and observe what the host does.
-12. Standard Controller still works, including Forgiving mode and its saved layout.
-13. Each game you play, in its actual execution environment (native, Wine, VM,
+12. Turn Bluetooth off on the phone mid-input and observe what the host does.
+13. Standard Controller still works, including Forgiving mode and its saved layout.
+14. Each game you play, in its actual execution environment (native, Wine, VM,
     or streaming): recognition, steering, both pedals, and each bound action.
-14. Monitor: values match the probe; rate shows while moving and drops to 0 at rest.
+15. Monitor: values match the probe; rate shows while moving and drops to 0 at rest.

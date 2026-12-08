@@ -60,6 +60,29 @@ enum GamepadCoreTests {
         input.set(GamepadContact(control: .leftStick, x: 0.11), for: 1)
         precondition(input.report.leftX > 0 && input.report.leftX < 5, "Deadzone boundary must be gradual")
 
+        // Right-stick aim response: round dead zone, curve, and top speed at full resolution.
+        var aimed = GamepadInputState()
+        aimed.aim = AimTuning(speed: 0.7, curve: 2, deadZone: 0.05)
+        aimed.set(GamepadContact(control: .rightStick, x: 0.04, y: -0.03), for: 1)
+        precondition(aimed.report.rightXValue == 0 && aimed.report.rightYValue == 0, "Round dead zone")
+        aimed.set(GamepadContact(control: .rightStick, x: 1), for: 1)
+        precondition(abs(Int(aimed.report.rightXValue) - Int(0.7 * 32767)) <= 1, "Full push reaches top speed")
+        aimed.set(GamepadContact(control: .rightStick, x: 0.525), for: 1)
+        let half = Double(aimed.report.rightXValue) / 32767
+        precondition(abs(half - 0.7 * 0.25) < 0.001, "Halfway push is slow with curve 2: \(half)")
+        aimed.set(GamepadContact(control: .rightStick, x: 0.06), for: 1)
+        precondition(aimed.report.rightXValue > 0 && aimed.report.rightXValue < 40, "Fine movement stays fine")
+        aimed.set(GamepadContact(control: .rightStick, x: -0.6, y: 0.6), for: 1)
+        precondition(
+            aimed.report.rightXValue < 0 && aimed.report.rightXValue == -aimed.report.rightYValue,
+            "Diagonals keep their direction")
+        aimed.set(GamepadContact(control: .leftStick, x: 1), for: 2)
+        precondition(aimed.report.leftX == 127, "The left stick is not affected")
+        aimed.aim = AimTuning(speed: 9, curve: 0, deadZone: -1)
+        precondition(aimed.aim == AimTuning(speed: 1, curve: 1, deadZone: 0), "Out-of-range tuning is clamped")
+        aimed.set(GamepadContact(control: .rightStick, x: .nan), for: 1)
+        precondition(aimed.report.rightXValue == 0, "Invalid input is neutral")
+
         // Layout edits persist and stay usable after resizing the display.
         let editBounds = CGRect(x: 20, y: 10, width: 710, height: 352)
         var custom = GamepadLayoutConfiguration()
@@ -170,7 +193,7 @@ enum GamepadCoreTests {
         pending.removeAll()
         precondition(pending.popFirst() == nil)
         print(
-            "PASS: Xbox wire profile, multi-touch release, diagonals, deadzone, safe-area layouts, editor persistence/clamping, forgiving hits, floating sticks, and report buffering"
+            "PASS: Xbox wire profile, multi-touch release, diagonals, deadzone, safe-area layouts, editor persistence/clamping, forgiving hits, floating sticks, right-stick aim response, and report buffering"
         )
     }
 

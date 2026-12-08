@@ -5,6 +5,7 @@ struct GamepadTouchSurface: UIViewRepresentable {
     var resetToken: Int
     var haptics: Bool
     var forgiving = false
+    var aim: AimTuning? = nil
     var configuration = GamepadLayoutConfiguration()
     var editTool: GamepadEditTool? = nil
     var selectedControl: GamepadControl = .a
@@ -24,6 +25,7 @@ struct GamepadTouchSurface: UIViewRepresentable {
             view.releaseAll()
             view.forgiving = forgiving
         }
+        view.aim = aim
         view.onEdit = onEdit
         view.selectedControl = selectedControl
         view.editTool = editTool
@@ -57,6 +59,10 @@ final class GamepadTouchSurfaceView: UIView {
     }
     var selectedControl: GamepadControl = .a
     var onEdit: (GamepadLayoutConfiguration, GamepadControl) -> Void = { _, _ in }
+    var aim: AimTuning? {
+        get { input.aim }
+        set { input.aim = newValue }
+    }
     private var editTouch: ObjectIdentifier?
     private var editOrigin = CGPoint.zero
     private var editFrame = CGRect.zero
@@ -246,10 +252,11 @@ final class GamepadTouchSurfaceView: UIView {
         if forgiving, let owner = owners.values.first(where: { $0.control == control }) {
             frame = frame.offsetBy(dx: owner.origin.x - frame.midX, dy: owner.origin.y - frame.midY)
         }
-        let report = input.report
-        let x = Double(control == .leftStick ? report.leftX : report.rightX) / 127
-        let y = Double(control == .leftStick ? report.leftY : report.rightY) / 127
-        let active = input.contacts.values.contains { $0.control == control }
+        // The knob follows the thumb; the sent value may be shaped (right-stick aim response).
+        let contact = input.contacts.values.first { $0.control == control }
+        let x = contact?.x ?? 0
+        let y = contact?.y ?? 0
+        let active = contact != nil
         let rim = UIBezierPath(ovalIn: frame)
         ink.setFill()
         rim.fill()

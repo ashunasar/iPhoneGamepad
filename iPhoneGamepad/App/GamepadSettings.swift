@@ -8,12 +8,18 @@ enum GamepadSettings {
     static let forgivingKey = "Gamepad.forgiving"
     static let hapticsKey = "Gamepad.haptics"
     static let controllerModeKey = "Gamepad.controllerMode"
+    static let aimSpeedKey = "Gamepad.aimSpeed"
+    static let aimCurveKey = "Gamepad.aimCurve"
+    static let aimDeadZoneKey = "Gamepad.aimDeadZone"
 
     static func registerDefaults() {
         let defaults = UserDefaults.standard
         defaults.register(defaults: [
             advertisedNameKey: "iPhone Gamepad",
             hapticsKey: true,
+            aimSpeedKey: AimTuning.standard.speed,
+            aimCurveKey: AimTuning.standard.curve,
+            aimDeadZoneKey: AimTuning.standard.deadZone,
         ])
     }
 }

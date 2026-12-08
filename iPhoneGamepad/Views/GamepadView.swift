@@ -8,6 +8,10 @@ struct GamepadView: View {
     @AppStorage(GamepadSettings.hapticsKey) private var haptics = true
     @AppStorage(GamepadSettings.forgivingKey) private var forgiving = false
     @AppStorage(GamepadSettings.controllerModeKey) private var mode = ControllerMode.standard
+    @AppStorage(GamepadSettings.aimSpeedKey) private var aimSpeed = AimTuning.standard.speed
+    @AppStorage(GamepadSettings.aimCurveKey) private var aimCurve = AimTuning.standard.curve
+    @AppStorage(GamepadSettings.aimDeadZoneKey) private var aimDeadZone = AimTuning.standard.deadZone
+    @State private var showAimSettings = false
     @State private var showConnection = false
     @State private var showEditor = false
     @State private var showDrivingSettings = false
@@ -24,13 +28,16 @@ struct GamepadView: View {
         scenePhase == .active && !showConnection && !showDrivingSettings
     }
 
+    private var aim: AimTuning { AimTuning(speed: aimSpeed, curve: aimCurve, deadZone: aimDeadZone) }
+
     var body: some View {
         ZStack(alignment: .top) {
             Group {
                 switch mode {
                 case .standard:
                     GamepadTouchSurface(
-                        resetToken: resetToken, haptics: haptics, forgiving: forgiving, configuration: configuration
+                        resetToken: resetToken, haptics: haptics, forgiving: forgiving, aim: aim,
+                        configuration: configuration
                     ) { gamepad.sendGamepad($0) }
                 case .cockpit:
                     DrivingTouchSurface(
@@ -92,6 +99,14 @@ struct GamepadView: View {
                     .accessibilityIdentifier("gamepad.editLayout")
                     Button {
                         releaseAll()
+                        showAimSettings = true
+                    } label: {
+                        Image(systemName: "scope").frame(width: 40, height: 40)
+                    }
+                    .accessibilityLabel("Camera and aim settings")
+                    .accessibilityIdentifier("gamepad.aimSettings")
+                    Button {
+                        releaseAll()
                         forgiving.toggle()
                     } label: {
                         Text(forgiving ? "Forgiving" : "Standard")
@@ -123,6 +138,10 @@ struct GamepadView: View {
             GamepadConnectionView().environmentObject(gamepad).environmentObject(hostDiscovery)
                 .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: $showAimSettings, onDismiss: releaseAll) {
+            AimSettingsView(speed: $aimSpeed, curve: $aimCurve, deadZone: $aimDeadZone)
+                .preferredColorScheme(.dark)
+        }
         .sheet(isPresented: $showDrivingSettings, onDismiss: releaseAll) {
             DrivingSettingsView(store: profiles).preferredColorScheme(.dark)
         }
@@ -136,6 +155,7 @@ struct GamepadView: View {
         .onChange(of: mode) { _ in releaseAll() }
         .onChange(of: showConnection) { if $0 { releaseAll() } }
         .onChange(of: showDrivingSettings) { if $0 { releaseAll() } }
+        .onChange(of: showAimSettings) { if $0 { releaseAll() } }
         .onChange(of: scenePhase) { if $0 != .active { releaseAll() } }
         .onChange(of: gamepad.gamepadSubscribers) { _ in releaseAll() }
         .onAppear {

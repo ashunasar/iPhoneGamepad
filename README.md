@@ -19,6 +19,7 @@ or virtual controller driver is needed.**
 - A layout editor for moving and resizing controls, with Save, Cancel, and reset.
 - Optional **Forgiving** input: full-screen nearest-target snapping, floating stick centers,
   and reduced jitter when sliding between face buttons.
+- Adjustable right-stick camera and aim response (top speed, curve, dead zone).
 - Optional touch feedback, landscape safe-area layout, and automatic screen-sleep prevention.
 - Experimental **Driving Cockpit** mode: wheel, motion, or stick steering, analog
   accelerator and brake pedals, configurable action buttons, and game profiles.
@@ -156,6 +157,12 @@ including above the shoulders, below L3/R3, and beside the pad. Each stick start
 at its initial touch position. Home, Start, and Select keep their precise targets.
 The mode and saved layout persist across launches. Custom controls can overlap;
 leave space between controls you need to press independently.
+
+Tap the **scope icon** to tune the right stick for camera and aiming: **Top
+speed** (output at full push), **Response curve** (higher keeps small thumb
+movements slow while a full push still turns fast), and a round **Dead zone**.
+The default is 70%, curve 2.0, 5%; **Direct** (100%, linear, 10%) is close to the
+original right stick. The left stick is unchanged.
 
 Read the [touch-mode behavior and research](docs/TOUCH-MODES.md) for the
 target-selection rules, tradeoffs, and other interaction ideas. Layout inspiration is
